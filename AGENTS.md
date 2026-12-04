@@ -15,8 +15,9 @@ The design and the bug history are in `docs/SL2-AUDIO-ENGINE.md`; the box's comm
 | `tools/SL2Passthrough.{h,m}` | Shared client for the driver's HID passthrough (`sl2h`) |
 | `tools/sl2dump.m`, `tools/firmware/` | EEPROM read-back, the firmware flasher, and the SOIC-clip recovery toolkit |
 | `tools/latency/` | Loopback latency and glitch tests (`make latency`), with a README |
+| `tools/kit/` | The community test kit and diagnostic, in the download for SL 2 owners (`docs/COMMUNITY-TESTING.md`, built from `docs/OPEN-QUESTIONS.md`) |
 | `tools/install-sl2.sh` | Installs a local build over an installed package and restarts what goes stale |
-| `Installer/` | The end-user scripts and instructions shipped in the package, in English and Spanish following the Mac's language (`docs/LOCALISATION.md`) |
+| `Installer/` | The package builder, its scripts and pages, and the end-user commands and instructions: English at the top, Spanish in `Installer/Español/`, each Spanish command a wrapper that runs its English twin with `UI_LANG=es` (`docs/LOCALISATION.md`; `check-package.sh` checks the copies of the language snippet and the download's layout) |
 
 `make` builds everything; `make plugin` is the release driver and `make plugin DEBUG=1` adds the
 diagnostics and debug commands.
@@ -151,10 +152,24 @@ the design:
 
 ## Testing
 
+- Every hardware test (`hwtest`, the latency tools, a validation run) follows the design goals in
+  `docs/TEST-DESIGN.md`, the same in all four drivers: one command in one window, automatic parts first,
+  physical steps last with no separate gate, prompts that lead with the instruction, SKIP for a step nobody
+  does, and one summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 - Flasher changes: `make flashargstest` checks `sl2flash`'s argument rules on a build that stops after
   parsing them, so it reads no image and touches no device, and is safe with a box attached.
 - Install with `tools/install-sl2.sh` (needs `sudo`).
+- The community test kit (`tools/kit/`) is for testers, not a gate. It asks only the auto and guided rows of
+  `docs/OPEN-QUESTIONS.md`, never writes firmware or names a firmware tool (check-package's check 6), and
+  each step names its question IDs. A new question takes a row there first, then a kit step if a tester can
+  answer it safely. Its shared parts are the same in every SL driver's kit; the SL 2's own steps are in each
+  script's device block.
+- **A validation run is one command:** `make validate` (`tools/validate.sh`), with the loopback cable in and
+  the package installed once before. It captures the driver's log with a periodic sync itself, installs the
+  debug build and then the release package (one sudo prompt), runs hwtest at both rates, the extra checks
+  (`stopstress.sh`, `ratechange-thru.sh`) and the package checks, ends with the steps at the box, and prints
+  one summary to paste. `--package <pkg>` tests a given package; `--serato` adds a Serato DJ Pro 2.5.5 step.
 - **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
   held in memory, and with it the last seconds before the panic. For example, in one terminal:
   `script -q -F sl2.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl2"'`,

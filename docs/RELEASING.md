@@ -35,12 +35,18 @@ In `CHANGELOG.md`, turn `## [Unreleased]` into `## [X.Y.Z] — YYYY-MM-DD`, and 
 make package        # build/RaneSL2-macOS-Universal.pkg and build/Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip
 ```
 
-`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
-the installer's pages, and draws the installer's background. `make package` then runs
-`tools/check-package.sh`, which checks the installer's languages (`docs/LOCALISATION.md`, section 6) and
-that each CHANGELOG entry is one line (check 12), and prints PASS or FAIL. `pkgbuild` prints
-"write: Permission denied" four times on every build; that is harmless, and the package is still built.
-Before committing the result, check it:
+`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into the
+installer's pages, and draws the installer's background. `make package` then runs `tools/check-package.sh`,
+which checks the installer's languages (`docs/LOCALISATION.md`, section 6) and that each CHANGELOG entry is
+one line (check 12), every binary's slices, macOS 12.0 and signatures (check 3), and that every script parses
+in macOS's own `/bin/bash` 3.2, whatever bash is first on the build Mac's PATH (check 5), and prints PASS or
+FAIL. Among the language checks: that the English commands' ui-lang snippet speaks Spanish only when an
+`Español/` command runs it, that every copy is the same and prints each message in both languages, and that
+`Diagnostic-Capture.command` is English only (check 8); that `README.txt` and `Español/LEEME.txt` each name the
+other and every command in its language (check 9); and that the zip is the download layout exactly (one
+folder, `Rane-SL2-Installer`), with each `Español/` command only setting the language and running its English
+twin (check 14). `pkgbuild` prints "write: Permission denied" four times on every build; that is harmless, and the
+package is still built. Before committing the result, check it:
 
 ```
 pkgutil --expand-full build/RaneSL2-macOS-Universal.pkg /tmp/pkgcheck
@@ -55,7 +61,7 @@ find "$P" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O || exit 0; printf "
     "$(lipo -archs "$1")" "$(vtool -show-build "$1" | awk "/minos/{print \$2}" | sort -u | tr "\n" " ")"' _ {} "$P" \;
 strings "$P/Library/Audio/Plug-Ins/HAL/SL2Device.driver/Contents/MacOS/SL2Device" | grep -c 'DBG '   # 0: a release build
 grep -h 'subtitle">' /tmp/pkgcheck/Resources/*/Welcome.html                              # X.Y.Z in English and Spanish
-unzip -l build/Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip   # the Installer folder and tools/firmware only
+unzip -l build/Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip   # Rane-SL2-Installer/, with Español/, tools/firmware and tools/kit
 ```
 
 The zip takes `tools/firmware` from the files git tracks, so no extracted firmware (Rane's) can get into
@@ -94,7 +100,7 @@ install line, the version's CHANGELOG section and the files' SHA-256:
 D=$(mktemp -d)
 git show $C:Installer/RaneSL2-macOS-Universal.pkg > $D/RaneSL2-macOS-Universal.pkg
 git show $C:Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip > $D/Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip
-{ echo '**Install:** download `Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip`, unzip it and run `Installer/Instalar-Rane-SL2.command`, or open `RaneSL2-macOS-Universal.pkg` directly. Universal (Apple Silicon and Intel).'
+{ echo '**Install:** download `Rane-SL2-Installer-Mac-M1-M2-M3-M4.zip`, unzip it and open the `Rane-SL2-Installer` folder: `README.txt` says which command to run (`Install.command`, then `Test-Kit.command` to help test, or `Diagnostic-Capture.command` if something is wrong). En español: la carpeta `Español` (`LEEME.txt`). Universal (Apple Silicon and Intel).'
   echo
   git show $C:CHANGELOG.md | awk '/^## \[X\.Y\.Z\]/{f=1;next} /^## \[/{if(f)exit} f'
   echo; echo '**SHA-256**'; echo '```'
@@ -114,3 +120,6 @@ Install the released package on a Mac with a box (`open Installer/RaneSL2-macOS-
 that it took: `pkgutil --pkg-info com.pepelee.ranesl2.driver` shows the version, the installed binaries are
 the package's, and the log shows `SL2Device X.Y.Z (release) AudioServerPlugIn Initialized` with the box
 connected.
+
+Installing and uninstalling restart `coreaudiod`, with `AirPlayXPCHelper` (one left running can keep the new
+`coreaudiod` busy: `tools/restart-audio.sh`).

@@ -1,40 +1,27 @@
 #!/bin/bash
 set -e
 
-# >>> ui-lang: copied verbatim into every end-user script; tools/check-package.sh compares each copy with
-# tools/ui-lang.sh. UI_LANG is the first of the user's preferred languages (System Settings > General >
-# Language & Region) that the installer has pages in: es for Spanish (es, es-ES, es-419...), en for English,
-# and en if neither is in the list. Installer.app chooses the package's pages the same way, so the scripts
-# and the installer always agree (docs/LOCALISATION.md, section 1).
-# msg EN ES prints the message in that language, with a newline.
-ui_lang() {
-    local lang
-    # defaults prints the list as "(", then one entry a line ('    "es-419",'), then ")": the entries in order.
-    while read -r lang; do
-        lang=${lang//[\",]/}
-        case "$lang" in
-            es | es-* | es_*) echo es; return ;;
-            en | en-* | en_*) echo en; return ;;
-        esac
-    done < <(defaults read -g AppleLanguages 2>/dev/null | sed '1d;$d')
-    echo en
-}
-UI_LANG=$(ui_lang)
+# >>> ui-lang: the same in every end-user script that speaks Spanish; tools/check-package.sh (check 8) checks the
+# copies are identical. UI_LANG comes from the environment: es when one of the download's Español/ commands runs
+# this one, en otherwise, whatever the Mac's language (docs/LOCALISATION.md). msg EN ES prints the message in
+# that language, with a newline.
+[ "${UI_LANG:-}" = es ] || UI_LANG=en
+export UI_LANG
 msg() {
     if [ "$UI_LANG" = es ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
 # <<< ui-lang
 
-clear
+clear 2>/dev/null || true   # no screen to clear (TERM=dumb or none: sudo from a script, ssh) is no reason to stop
 echo "=========================================================="
 msg "   RANE SL2 DRIVER UNINSTALLER                            " \
     "   DESINSTALADOR DRIVER RANE SL2                          "
 echo "=========================================================="
 echo ""
 msg "This removes the SL2Device.driver driver, the installed firmware, SL2Api.framework, the SL 2 Control Panel app and the Terminal tools." \
-    "Se eliminaran el driver SL2Device.driver, el firmware instalado, SL2Api.framework, la app SL 2 Control Panel y las utilidades de Terminal."
+    "Se eliminarán el driver SL2Device.driver, el firmware instalado, SL2Api.framework, la app SL 2 Control Panel y las utilidades de Terminal."
 msg "(It will ask for your Mac's login password)" \
-    "(Te pedira la contrasena de inicio de sesion de tu Mac)"
+    "(Te pedirá la contraseña de inicio de sesión de tu Mac)"
 echo ""
 
 sudo rm -rf "/Library/Audio/Plug-Ins/HAL/SL2Device.driver"
@@ -45,6 +32,9 @@ sudo rm -rf "/Library/PreferencePanes/SL 2 Audio Control Panel.prefPane"   # ins
 sudo rm -rf "/Library/Extensions/SL2.10.9.kext"
 sudo rm -f "/usr/local/bin/sl2panel" "/usr/local/bin/sl2dump" "/usr/local/bin/sl2flash"
 sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod >/dev/null 2>&1 || sudo killall coreaudiod >/dev/null 2>&1 || true
+# AirPlayXPCHelper with it: one that was running before can loop re-registering with the new coreaudiod, keeping
+# coreaudiod busy and every app that uses audio slow. launchd starts it again; it ignores SIGTERM.
+sudo killall -9 AirPlayXPCHelper >/dev/null 2>&1 || true
 
 echo ""
 msg "The Rane SL2 driver has been uninstalled." \
