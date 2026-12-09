@@ -733,7 +733,7 @@ build; *(hook)* uses `tools/latency/bin/sl2dbg`.
     - Cause: `connect_box` set them once. The SL 3's firmware resets both whenever its DSP boots, after
       connect and after a USB resume; the SL 2 keeps both (the test below), so the check is a safeguard.
     - Fix: the settle check (Design, section 6), which logs any correction.
-    - Test: `make hwtest`, "thru and rate after the Mac sleeps"; the log after a sleep shows whether the
+    - Test: `make hwtest`, "after the Mac sleeps"; the log after a sleep shows whether the
       box needed a correction. Seen on an SL 2 at both rates: it kept both (the SL 3's firmware doesn't).
       `19f00ce`.
 51. **`sl2flash` would take any blank FX2 for an SL 2, and kept no copy of the EEPROM it replaced.**
@@ -931,7 +931,7 @@ Entries 78-80 came from aligning the SL 2's, SL 3's and SL 4's flashers.
       `RH_set_update_firmware_from_embedded`.
 82. **A transaction list that crossed a memory page could panic the Mac.**
     - Symptom: a kernel panic in Apple's XHCI driver (`AppleUSBXHCIIsochronousRequest::update`, a write
-      fault). It came a few seconds into a stream, three times in three runs, on macOS 27.0.1, with this
+      fault). It came within seconds of a stream starting, three times in three runs, on macOS 27.0.1, with this
       driver, built from its round-p1 tree.
     - Cause: the playback schedule's transaction lists (8 × 28 = 224 bytes each) were one static array,
       whose position the build fixes.
@@ -1057,10 +1057,10 @@ Entries 78-80 came from aligning the SL 2's, SL 3's and SL 4's flashers.
 `make hwtest` runs the hardware tests in one go, in the order that needs the fewest physical steps, and
 ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the loopback cable in). It covers the
 status, SL2Api as Serato calls it, rate switching, the input safety offset setting, the early capture
-read working (no cable needed), restarts, no stale audio at stream start (at both rates), glitches (idle
-and loaded), the other sample rate, IO buffer sizes from 32 to 512 frames at both rates, the output volume and mute (and
-that they survive a replug), the level meters, the capture packet sizes, the early capture read, the fault
-hooks, the LINE/PHONO report, thru and the box's rate after the Mac sleeps, and unplug and replug while
+read working (no cable needed); at each rate, set in turn: restarts, no stale audio at stream start,
+glitches (idle and loaded), IO buffer sizes from 32 to 512 frames, the capture packet sizes, the early
+capture read and the fault hooks; then the output volume and mute (and that they survive a replug), the
+level meters, the LINE/PHONO report, thru and the box's rate after the Mac sleeps, and unplug and replug while
 idle and mid-stream.
 
 The tools are in `tools/latency/` (build them with `make latency`). Its README covers the loopback setup,
@@ -1098,7 +1098,8 @@ Each was removed from the tip in its own commit.
 - sent − captured within ±2;
 - `rewritten samples 0`;
 - `capture packet errors` rarely above 0;
-- `DBG capture packet sizes` (at stream stop): 5 and 6 frames at 44.1 kHz, 6 at 48 kHz, and `not live: 0`;
+- `DBG capture packet sizes` (at stream stop): 5 and 6 frames at 44.1 kHz, 6 at 48 kHz, `not live: 0`, and
+  `pad byte not 0: 0` of the samples captured;
 - `DBG early read`: `completion found 0 different`, `SILENCE (not captured yet) 0`, and a least margin
   above 0.5 ms (at the 1.5 ms input safety offset).
 

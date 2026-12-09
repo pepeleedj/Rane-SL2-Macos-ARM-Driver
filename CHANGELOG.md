@@ -4,6 +4,36 @@ All notable changes to the Rane SL 2 macOS ARM Driver project are documented in 
 
 ## [Unreleased]
 
+### Changed
+- `make hwtest` records its results under the names the four Rane drivers share, listed in `tools/hwtest-tests.txt`; `check-package.sh` (check 11) fails if hwtest records a name the list doesn't have. Results from before this change used these names:
+  - "SL2Api, arm64" → "Api framework, arm64" (SL2Api in the detail)
+  - "SL2Api, x86_64 (Rosetta)" → "Api framework, x86_64 (Rosetta)" (SL2Api in the detail)
+  - "sample rate 44100 -> 48000 -> 44100" (or from 48000) → "sample rate" (the rates in the detail)
+  - "glitch test, 30 s" → "glitch test, 30 s, no heartbeat"
+  - "LINE/PHONO switch reported" → "input switches reported" (the CD/PHONO switch in the detail)
+  - "thru and rate after the Mac sleeps" → "after the Mac sleeps"
+  - "volume and mute survive a replug" → "settings survive a replug"
+  - "check with the box unplugged" → "check while unplugged"
+- `tools/hwtest.sh` has a device block, between two `# ====` rules at its top, as `tools/validate.sh` has: the SL 2's names, USB IDs, channel and deck counts, its CD/PHONO switch and the times its header gives, with hooks for a device's own tests. The tests and their results are unchanged.
+- `tools/hwtest.sh`'s progress labels take their times from the device block (`T_RESTARTS` and the rest, with where each was measured), and say "(not yet timed)" where a key is empty.
+- `make hwtest` tests every rate by itself: it sets each of the box's rates in turn and runs the tests that depend on the rate at each (restarts, stale audio at stream start, the glitch tests, IO buffer sizes, and in a debug build the capture packet sizes, the early capture read and the fault hooks), each result's detail starting with its rate, then puts back the rate it found. Its "the other sample rate" test is gone, and `make validate` no longer runs a second debug hwtest at the other rate.
+- `make hwtest` streams the driver's log to a file for its whole run, synced to disk every second, and its checks read the driver's lines from there, so a crash can't take the last lines; under `make validate` it reads validate's stream instead of starting a second. The driver's log lines the checks look for are declared once, as `LOG_*` keys in hwtest's device block, which validate reads; one a driver doesn't log is reported "not checked".
+- `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
+- `tools/hwtest.sh --help` prints what it tests and how, from its header.
+- `make hwtest` checks the channels CoreAudio publishes for the box, 4 in and 4 out ("channels", with `devprobe`).
+- `make hwtest` runs `tools/latency/stopstress.sh` itself, in a debug build, with or without the loopback cable ("stops under stress"); `make validate` no longer runs it as an extra check.
+- A script that runs `sl2flash` or `sl2dump` for test first checks that no Rane device is attached (`tools/firmware/rane-attached.sh`, from the SL 3), and stops if it can't tell; `make flashargstest` tests the check against a stand-in `ioreg`.
+- `make validate`, while the box is unplugged, checks that `sl2flash --check` finds no SL 2 ("check while unplugged"; SKIP with no firmware images installed); hwtest runs such a check only when no Rane device is on USB, by `tools/firmware/rane-attached.sh`.
+- `make hwtest`, on a device without analogue thru (NDECKS_THRU=0), skips "thru held across a stream restart" and leaves thru out of the sleep and replug checks, so the Sixty-series can share it.
+- `make hwtest` switches both decks to USB audio and back to analogue thru with `sl2panel usb` and `sl2panel thru`, the status following each way ("thru switching", from the SL 4).
+- `make hwtest --loopback` streams with `sl2panel stream` as the test kit does, the looped-back deck's input carrying its quiet tone every second, and no input NaN ("input peaks", from the SL 4).
+- The debug build's `DBG capture packet sizes` line also gives how many captured samples had a pad byte that wasn't 0, as the SL 4's does.
+- `make hwtest --loopback` with a debug build checks that the box writes every capture sample's pad byte as 0, at each rate ("capture pad byte is 0", from the SL 4).
+- `tools/hwtest.sh`'s body (all but its device block) is the same in the four Rane drivers: `tools/shared.txt` lists it, with the names its device block sets, and `tools/hwtest-tests.txt`, so `check-package.sh` (check 16) fails on a mismatch. Its header names when the steps at the box come in one line, "not yet timed on this model" where the device block has no times, and check 11 asks for that one line.
+
+### Fixed
+- `make hwtest` with `SL_LOOP_CH` set to 2, 3 or 4 names that channel's sockets when it asks for the loopback cable (it always said Left Deck Out L to Left Deck In L). hwtest passes the loop to `restartcheck.sh` and `dptest.sh` as `SL_LOOP_OUT` and `SL_LOOP_IN`, which they also take alone; `SL_LOOP_CH` still sets both.
+
 ## [1.4.6] — 2026-12-09
 
 ### Fixed
